@@ -165,5 +165,5 @@
   .button:hover{transform:none}
   .catalog-plate,.catalog-plate[data-active="true"]{transform:none}
   .catalog-species-enter,.atlas-record-heading{animation:none}
-  .disclosure-panel{transition:none}
+  .disclosure-panel{transition-duration:0s!important}
 }

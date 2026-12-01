@@ -1,9 +1,11 @@
 "use client";
 
 import { ArrowUpRight, ChevronDown, Compass, Minus, Plus, Search } from "lucide-react";
+import Link from "next/link";
 import { memo, useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import { plants, supportedPlantCount } from "./landing-content";
 import { DisclosurePanel } from "./disclosure";
+import { MorePlants } from "./more-plants";
 
 type OccurrenceSummary = {
   species: (typeof plants)[number]["id"];
@@ -25,13 +27,25 @@ const width = 640;
 const height = 560;
 const initialCamera = { zoom: 1, x: width / 2, y: height / 2 };
 const filters = [{ id: "all", name: "Both examples" }, ...plants];
+const iNaturalistDataset = "50c9509d-22c7-4a22-a47d-8c48425ef4a7";
+const sourceOptions = [
+  { id: "all", name: "All sources" },
+  { id: "observations", name: "iNaturalist observations" },
+  { id: "herbaria", name: "Herbarium records" },
+] as const;
+type SourceFilter = (typeof sourceOptions)[number]["id"];
 
 function total(records: OccurrenceSummary[]) {
   return records.reduce((sum, record) => sum + Object.values(record.years).reduce((a, b) => a + b, 0), 0);
 }
 
-function recordsFor(province: Province, filter: string) {
-  return filter === "all" ? province.records : province.records.filter((record) => record.species === filter);
+function recordsFor(province: Province, filter: string, sourceFilter: SourceFilter) {
+  return province.records.filter((record) => {
+    if (filter !== "all" && record.species !== filter) return false;
+    if (sourceFilter === "all") return true;
+    const isObservation = record.dataset === iNaturalistDataset;
+    return sourceFilter === "observations" ? isObservation : !isObservation;
+  });
 }
 
 function constrain({ zoom, x, y }: typeof initialCamera) {
@@ -52,13 +66,14 @@ function focusLuzon({ left, top, right, bottom }: Snapshot["coverage"]) {
   });
 }
 
-const ProvinceShapes = memo(function ProvinceShapes({ provinces, filter, selection }: {
+const ProvinceShapes = memo(function ProvinceShapes({ provinces, filter, sourceFilter, selection }: {
   provinces: Province[];
   filter: string;
+  sourceFilter: SourceFilter;
   selection: string;
 }) {
   return provinces.map((province) => {
-    const count = total(recordsFor(province, filter));
+    const count = total(recordsFor(province, filter, sourceFilter));
     const level = count >= 4 ? 3 : count >= 2 ? 2 : count === 1 ? 1 : 0;
     return <path key={province.id} data-province={province.id} data-selected={province.id === selection} data-density={level}
       d={province.path} fillRule="evenodd" vectorEffect="non-scaling-stroke">
@@ -121,38 +136,42 @@ function ProvincePicker({ provinces, value, onChange }: {
   </div>;
 }
 
-function ProvinceDetails({ province, snapshot, filter }: { province: Province | undefined; snapshot: Snapshot; filter: string }) {
-  const records = province ? recordsFor(province, filter) : [];
-  const count = province ? total(records) : snapshot.provinces.reduce((sum, area) => sum + total(recordsFor(area, filter)), 0);
+function ProvinceDetails({ province, snapshot, filter, sourceFilter, profileLinks }: {
+  province: Province | undefined; snapshot: Snapshot; filter: string; sourceFilter: SourceFilter; profileLinks: boolean;
+}) {
+  const records = province ? recordsFor(province, filter, sourceFilter) : [];
+  const count = province ? total(records) : snapshot.provinces.reduce((sum, area) => sum + total(recordsFor(area, filter, sourceFilter)), 0);
   return <div className="atlas-details" aria-live="polite">
     <div className="atlas-record-heading" key={(province?.id ?? "luzon") + filter}>
-      <h4>{province?.name ?? "Luzon"}</h4>
+      {profileLinks ? <h2>{province?.name ?? "Luzon"}</h2> : <h4>{province?.name ?? "Luzon"}</h4>}
       <p><strong>{count}</strong> {count === 1 ? "record" : "records"}</p>
     </div>
-    {!province ? <p className="atlas-help">Select a province on the map or use the province index for source records.</p> :
+    {!province ? <p className="atlas-help">{count ? "Select a province on the map or use the province index for source records." : "No records match these filters."}</p> :
     records.length ? <ul className="atlas-sources" data-lenis-prevent-wheel>{records.map((record) => {
       const source = snapshot.sources[record.dataset];
       const plant = plants.find((item) => item.id === record.species);
       return <li key={record.species + record.dataset + record.license}>
-        <strong>{plant?.name}</strong>
-        <a href={source.url}>{source.title} <ArrowUpRight size={13} aria-hidden="true" /></a>
+        <strong>{profileLinks && plant ? <Link href={`/plants/${plant.id}`}>{plant.name}</Link> : plant?.name}</strong>
+        <a href={source.url} target="_blank" rel="noopener noreferrer">{source.title} <ArrowUpRight size={13} aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span></a>
         <small>{Object.entries(record.years).map(([year, count]) => `${year} (${count})`).join(" · ")} · {record.license}</small>
       </li>;
     })}</ul> : <p className="atlas-help">No sourced records for this selection in the preview.</p>}
   </div>;
 }
 
-export function LuzonMap() {
+export function LuzonMap({ view }: { view?: { plant: string; province: string } }) {
   const container = useRef<HTMLElement>(null);
   const plane = useRef<SVGGElement>(null);
   const drag = useRef<{ id: number; startX: number; startY: number; x: number; y: number; scale: number; moved: boolean } | null>(null);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [filter, setFilter] = useState("all");
-  const [selection, setSelection] = useState("");
+  const [filter, setFilter] = useState(() => filters.find(({ id }) => id === view?.plant)?.id ?? "all");
+  const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
+  const [selection, setSelection] = useState(view?.province ?? "");
   const [camera, setCamera] = useState(initialCamera);
   const [dragging, setDragging] = useState(false);
+  const startsInLuzon = Boolean(view);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -162,13 +181,15 @@ export function LuzonMap() {
       fetch("/luzon-province-records.json", { signal: controller.signal })
         .then(async (response) => {
           if (!response.ok) throw new Error("Map data unavailable");
-          setSnapshot(await response.json() as Snapshot);
+          const data = await response.json() as Snapshot;
+          setSnapshot(data);
+          if (startsInLuzon) setCamera(focusLuzon(data.coverage));
         })
         .catch(() => { if (!controller.signal.aborted) setFailed(true); });
     }, { rootMargin: "300px" });
     if (container.current) observer.observe(container.current);
     return () => { observer.disconnect(); controller.abort(); };
-  }, [attempt]);
+  }, [attempt, startsInLuzon]);
 
   const province = snapshot?.provinces.find(({ id }) => id === selection);
   const zoom = (by: number) => setCamera((value) => {
@@ -230,7 +251,7 @@ export function LuzonMap() {
               <g className="atlas-grid"><path d="M0 80H640 M0 160H640 M0 240H640 M0 320H640 M0 400H640 M0 480H640 M80 0V560 M160 0V560 M240 0V560 M320 0V560 M400 0V560 M480 0V560 M560 0V560" /></g>
               <g className="atlas-plane" ref={plane} style={{ transform }}>
                 <path className="atlas-context" d={snapshot.outline} fillRule="evenodd" vectorEffect="non-scaling-stroke" />
-                <ProvinceShapes provinces={snapshot.provinces} filter={filter} selection={selection} />
+                <ProvinceShapes provinces={snapshot.provinces} filter={filter} sourceFilter={sourceFilter} selection={selection} />
               </g>
               <g className="atlas-annotations">
                 <path d="M196 186h31l25-26" />
@@ -256,10 +277,23 @@ export function LuzonMap() {
           <div className="atlas-filters" role="group" aria-label="Filter records by plant">
             {filters.map(({ id, name }) => <button key={id} type="button" aria-pressed={filter === id}
               disabled={!snapshot} onClick={() => setFilter(id)}>{name}</button>)}
+            <MorePlants context="map">
+              {startsInLuzon
+                ? <Link className="text-link" href="/plants">Browse the plant catalog <ArrowUpRight size={16} aria-hidden="true" /></Link>
+                : <a className="text-link" href="#plant-catalog">See the catalog preview <ArrowUpRight size={16} aria-hidden="true" /></a>}
+            </MorePlants>
           </div>
+          {startsInLuzon && <label className="atlas-source-filter"><span>Record source</span>
+            <select value={sourceFilter} disabled={!snapshot} onChange={(event) => {
+              const next = sourceOptions.find(({ id }) => id === event.target.value);
+              if (next) setSourceFilter(next.id);
+            }}>
+              {sourceOptions.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+            </select>
+          </label>}
           {snapshot && <>
-            <ProvincePicker provinces={snapshot.provinces} value={selection} onChange={setSelection} />
-            <ProvinceDetails province={province} snapshot={snapshot} filter={filter} />
+            <ProvincePicker provinces={snapshot.provinces} value={province?.id ?? ""} onChange={setSelection} />
+            <ProvinceDetails province={province} snapshot={snapshot} filter={filter} sourceFilter={sourceFilter} profileLinks={startsInLuzon} />
           </>}
           <div className="atlas-legend">
             <strong>Records per province</strong>
@@ -269,7 +303,7 @@ export function LuzonMap() {
         </div>
       </div>
       <figcaption><span>Luzon records for Lagundi and Tawa-tawa.</span><span>
-        <a href="https://www.gbif.org/">GBIF occurrence sources</a> · <a href="https://www.naturalearthdata.com/downloads/10m-cultural-vectors/">Natural Earth boundaries</a>
+        <a href="https://www.gbif.org/" target="_blank" rel="noopener noreferrer">GBIF occurrence sources<span className="sr-only"> (opens in a new tab)</span></a> · <a href="https://www.naturalearthdata.com/downloads/10m-cultural-vectors/" target="_blank" rel="noopener noreferrer">Natural Earth boundaries<span className="sr-only"> (opens in a new tab)</span></a>
       </span></figcaption>
     </figure>
   );

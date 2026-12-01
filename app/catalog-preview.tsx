@@ -4,6 +4,7 @@ import { ArrowUpRight, BookOpen, Leaf, ShieldAlert } from "lucide-react";
 import { useState } from "react";
 import { plants, supportedPlantCount } from "./landing-content";
 import { Disclosure } from "./disclosure";
+import { MorePlants } from "./more-plants";
 
 const specimens = [
   { photo: "/images/field-guide-lagundi.webp", alt: "Illustration of Lagundi’s narrow, serrated leaflets" },
@@ -26,6 +27,9 @@ export function CatalogPreview() {
         <div className="catalog-picker" role="group" aria-label="Choose an example plant">
           {plants.map(({ id, name }, number) => <button key={id} type="button" aria-pressed={index === number}
             onClick={() => setIndex(number)}>{name}</button>)}
+          <MorePlants context="catalog">
+            <a className="text-link" href="#download">See app availability <ArrowUpRight size={16} aria-hidden="true" /></a>
+          </MorePlants>
         </div>
         <div className="catalog-species" aria-live="polite"><div key={plant.id} className="catalog-species-enter"><h4>{plant.name}</h4><p><em>{plant.scientific}</em></p></div></div>
         <p>Explore two examples from the app’s {supportedPlantCount}-species catalog. See how each profile brings names, identifying features, sources and safety information together.</p>

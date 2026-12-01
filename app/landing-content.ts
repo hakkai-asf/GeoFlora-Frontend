@@ -32,8 +32,6 @@ function publicUrl(value: string | undefined) {
 export const destinations = {
   android: publicUrl(process.env.GEOFLORA_ANDROID_URL),
   ios: publicUrl(process.env.GEOFLORA_IOS_URL),
-  map: publicUrl(process.env.GEOFLORA_MAP_URL),
-  catalog: publicUrl(process.env.GEOFLORA_CATALOG_URL),
   support: publicUrl(process.env.GEOFLORA_SUPPORT_URL),
   privacy: publicUrl(process.env.GEOFLORA_PRIVACY_URL),
   review: publicUrl(process.env.GEOFLORA_REVIEW_URL),

@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { ArrowUpRight } from "lucide-react";
-import { destinations, supportedPlantCount } from "./landing-content";
+import { supportedPlantCount } from "./landing-content";
 import { CatalogPreview } from "./catalog-preview";
 import { LuzonMap } from "./luzon-map";
 
@@ -21,6 +21,7 @@ export function Features() {
           <div className="feature-story-copy">
             <h3>Leaf scanner</h3>
             <p>Photograph a leaf in the GeoFlora app to get a suggested match from {supportedPlantCount} supported species. The interactive scan above features Lagundi and Tawa-tawa as examples.</p>
+            <a className="text-link" href="#scan-demo">See the scan demo <ArrowUpRight size={17} aria-hidden="true" /></a>
           </div>
         </article>
         <article id="distribution-map" className="map-story">
@@ -28,7 +29,6 @@ export function Features() {
             <p className="section-label">Province-level records</p>
             <h3>Luzon distribution map</h3>
             <p>Explore public records for two featured plants. Select a Luzon province to see sources and observation years.</p>
-            {destinations.map && <a className="text-link" href={destinations.map}>Open the map <ArrowUpRight size={17} aria-hidden="true" /></a>}
           </div>
           <LuzonMap />
         </article>
@@ -39,7 +39,6 @@ export function Features() {
             </div>
             <div>
               <p>The app’s {supportedPlantCount}-species catalog brings together local and scientific names, sourced reports of traditional uses, and safety warnings. Selected content is designed to stay available on a weak connection.</p>
-              {destinations.catalog && <a className="text-link" href={destinations.catalog}>Open the catalog <ArrowUpRight size={17} aria-hidden="true" /></a>}
             </div>
           </div>
           <CatalogPreview />

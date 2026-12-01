@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { ArrowUpRight, ImageIcon, Leaf, ScanLine } from "lucide-react";
-import { destinations, supportedPlantCount } from "./landing-content";
+import { supportedPlantCount } from "./landing-content";
 
 function HeroPhone() {
   return (
@@ -44,8 +44,8 @@ export function Hero() {
         </div>
         <div className="hero-explore">
           <div className="hero-secondary">
-            <a href={destinations.map ?? "#distribution-map"}>Explore the map <ArrowUpRight size={14} aria-hidden="true" /></a>
-            <a href={destinations.catalog ?? "#plant-catalog"}>Browse the catalog <ArrowUpRight size={14} aria-hidden="true" /></a>
+            <a href="#distribution-map">Explore the map <ArrowUpRight size={14} aria-hidden="true" /></a>
+            <a href="#plant-catalog">Browse the catalog <ArrowUpRight size={14} aria-hidden="true" /></a>
           </div>
         </div>
       </div>
